@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beam Launcher</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            -webkit-app-region: drag;
+            user-select: none;
+        }
+        button, input, select, a {
+            -webkit-app-region: no-drag;
+            user-select: auto;
+        }
+        .app-card {
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .app-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
+        }
+        .tab-active {
+            border-bottom: 3px solid #9333ea;
+            color: #9333ea;
+        }
+        .progress-bar {
+            transition: width 0.3s ease;
+        }
+        #appDetails {
+            display: none;
+        }
+        #appDetails.active {
+            display: block;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 h-screen overflow-hidden">
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-purple-700 to-blue-700 shadow-lg">
+        <div class="px-6 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                    <i class="fas fa-rocket text-3xl text-white"></i>
+                    <h1 class="text-2xl font-bold text-white">Beam</h1>
+                </div>
+
+                <div class="flex items-center space-x-4">
+                    <!-- Server Status -->
+                    <div id="serverStatus" class="flex items-center space-x-2 px-3 py-2 rounded-lg bg-gray-800">
+                        <span id="statusDot" class="w-3 h-3 rounded-full bg-gray-500 animate-pulse"></span>
+                        <span id="statusText" class="text-sm font-medium" data-i18n="connecting">Verbinde...</span>
+                    </div>
+
+                    <div class="relative">
+                        <input type="text" id="searchInput" data-i18n="search_placeholder" placeholder="Spiele und Apps durchsuchen..."
+                            class="w-96 px-4 py-2 bg-purple-900 bg-opacity-50 text-white placeholder-purple-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400">
+                        <i class="fas fa-search absolute right-3 top-3 text-purple-200"></i>
+                    </div>
+
+                    <button onclick="checkForUpdates()" class="p-2 hover:bg-purple-600 rounded-lg transition" data-i18n-title="check_updates">
+                        <i class="fas fa-sync text-xl"></i>
+                    </button>
+
+                    <button onclick="showSettings()" class="p-2 hover:bg-purple-600 rounded-lg transition" data-i18n-title="settings">
+                        <i class="fas fa-cog text-xl"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <nav class="flex space-x-6 mt-4">
+                <button onclick="switchTab('store')" id="tab-store" class="tab-active px-3 py-2 font-semibold transition">
+                    <i class="fas fa-store mr-2"></i><span data-i18n="tab_store">Store</span>
+                </button>
+                <button onclick="switchTab('library')" id="tab-library" class="px-3 py-2 font-semibold hover:text-purple-300 transition">
+                    <i class="fas fa-book mr-2"></i><span data-i18n="tab_library">Bibliothek</span>
+                </button>
+                <button onclick="switchTab('downloads')" id="tab-downloads" class="px-3 py-2 font-semibold hover:text-purple-300 transition">
+                    <i class="fas fa-download mr-2"></i><span data-i18n="tab_downloads">Downloads</span>
+                    <span id="downloadBadge" class="hidden ml-1 px-2 py-1 bg-red-500 rounded-full text-xs">0</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="h-[calc(100vh-180px)] overflow-y-auto">
+        <!-- Store View -->
+        <div id="storeView" class="p-6">
+            <!-- Filters -->
+            <div class="flex items-center space-x-4 mb-6">
+                <select id="typeFilter" onchange="loadStore()" class="px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg focus:ring-2 focus:ring-purple-500">
+                    <option value="" data-i18n="all_types">Alle Typen</option>
+                    <option value="game" data-i18n="games">Spiele</option>
+                    <option value="app" data-i18n="applications">Anwendungen</option>
+                </select>
+
+                <button onclick="setFilter('featured')" id="filter-featured" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">
+                    <i class="fas fa-star mr-2"></i><span data-i18n="featured">Empfohlen</span>
+                </button>
+
+                <button onclick="setFilter('new')" id="filter-new" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">
+                    <i class="fas fa-fire mr-2"></i><span data-i18n="new_releases">Neuerscheinungen</span>
+                </button>
+
+                <button onclick="setFilter('updated')" id="filter-updated" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">
+                    <i class="fas fa-clock mr-2"></i><span data-i18n="recently_updated">Kürzlich aktualisiert</span>
+                </button>
+            </div>
+
+            <!-- Apps Grid -->
+            <div id="storeGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <!-- Apps will be loaded here -->
+            </div>
+        </div>
+
+        <!-- Library View -->
+        <div id="libraryView" class="p-6 hidden">
+            <div id="libraryGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <!-- Installed apps will be loaded here -->
+            </div>
+
+            <div id="emptyLibrary" class="text-center py-20 hidden">
+                <i class="fas fa-box-open text-6xl text-gray-600 mb-4"></i>
+                <h3 class="text-2xl font-semibold mb-2" data-i18n="library_empty">Ihre Bibliothek ist leer</h3>
+                <p class="text-gray-400 mb-6" data-i18n="browse_store_msg">Durchsuchen Sie den Store, um Spiele und Apps zu installieren</p>
+                <button onclick="switchTab('store')" class="bg-purple-600 hover:bg-purple-700 px-6 py-3 rounded-lg font-semibold transition">
+                    <i class="fas fa-store mr-2"></i><span data-i18n="browse_store">Store durchsuchen</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Downloads View -->
+        <div id="downloadsView" class="p-6 hidden">
+            <!-- Bandwidth Limiter Controls -->
+            <div class="bg-gray-800 rounded-lg p-4 mb-6 shadow-lg">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <i class="fas fa-tachometer-alt text-purple-400 text-xl"></i>
+                        <label for="bandwidthLimit" class="text-sm font-semibold">Download-Geschwindigkeit:</label>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <select id="bandwidthLimit" onchange="setBandwidthLimit()"
+                                class="px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 text-sm font-medium">
+                            <option value="0">Unbegrenzt</option>
+                            <option value="131072">1 Mbit/s (128 KB/s)</option>
+                            <option value="524288">4 Mbit/s (512 KB/s)</option>
+                            <option value="1048576">8 Mbit/s (1 MB/s)</option>
+                            <option value="2621440">20 Mbit/s (2.5 MB/s)</option>
+                            <option value="5242880">40 Mbit/s (5 MB/s)</option>
+                            <option value="13107200">100 Mbit/s (12.5 MB/s)</option>
+                            <option value="26214400">200 Mbit/s (25 MB/s)</option>
+                            <option value="52428800">400 Mbit/s (50 MB/s)</option>
+                            <option value="131072000">1 Gbit/s (125 MB/s)</option>
+                        </select>
+                        <span id="bandwidthLimitText" class="text-xs text-gray-400 min-w-[120px]">Keine Begrenzung</span>
+                    </div>
+                </div>
+            </div>
+
+            <div id="downloadsList" class="space-y-4">
+                <!-- Active downloads will be shown here -->
+            </div>
+
+            <div id="emptyDownloads" class="text-center py-20 hidden">
+                <i class="fas fa-download text-6xl text-gray-600 mb-4"></i>
+                <h3 class="text-2xl font-semibold mb-2" data-i18n="no_active_downloads">Keine aktiven Downloads</h3>
+                <p class="text-gray-400" data-i18n="downloads_appear_here">Downloads erscheinen hier, wenn Sie Apps installieren oder aktualisieren</p>
+            </div>
+        </div>
+
+        <!-- App Details View -->
+        <div id="appDetails" class="p-6">
+            <button onclick="closeDetails()" class="mb-4 px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition">
+                <i class="fas fa-arrow-left mr-2"></i>Back
+            </button>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Left column: Images -->
+                <div class="lg:col-span-2">
+                    <img id="detailCover" src="" alt="" class="w-full h-96 object-cover rounded-lg mb-4">
+
+                    <div id="detailScreenshots" class="grid grid-cols-3 gap-2">
+                        <!-- Screenshots -->
+                    </div>
+                </div>
+
+                <!-- Right column: Info and Actions -->
+                <div>
+                    <h2 id="detailName" class="text-4xl font-bold mb-4"></h2>
+
+                    <div class="flex items-center space-x-2 mb-4">
+                        <span id="detailType" class="px-3 py-1 bg-purple-600 rounded-lg text-sm"></span>
+                        <span id="detailVersion" class="px-3 py-1 bg-gray-700 rounded-lg text-sm"></span>
+                    </div>
+
+                    <div class="space-y-2 mb-6 text-sm text-gray-400">
+                        <div><i class="fas fa-user mr-2"></i>Developer: <span id="detailDeveloper"></span></div>
+                        <div><i class="fas fa-building mr-2"></i>Publisher: <span id="detailPublisher"></span></div>
+                        <div><i class="fas fa-calendar mr-2"></i>Released: <span id="detailReleaseDate"></span></div>
+                        <div><i class="fas fa-hdd mr-2"></i>Size: <span id="detailSize"></span></div>
+                    </div>
+
+                    <div id="detailTags" class="flex flex-wrap gap-2 mb-6">
+                        <!-- Tags -->
+                    </div>
+
+                    <p id="detailDescription" class="text-gray-300 mb-6"></p>
+
+                    <!-- Action Buttons -->
+                    <div id="detailActions" class="space-y-2">
+                        <!-- Buttons will be inserted here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Context Menu -->
+    <div id="contextMenu" class="hidden fixed bg-gray-800 border border-gray-700 rounded-lg shadow-2xl z-50 py-2 min-w-[200px]">
+        <button id="ctxLaunch" class="w-full px-4 py-2 text-left hover:bg-gray-700 transition flex items-center space-x-2">
+            <i class="fas fa-play text-green-400"></i>
+            <span>Starten</span>
+        </button>
+        <button id="ctxLaunchParams" class="w-full px-4 py-2 text-left hover:bg-gray-700 transition flex items-center space-x-2">
+            <i class="fas fa-terminal text-blue-400"></i>
+            <span>Mit Parametern starten...</span>
+        </button>
+        <div class="border-t border-gray-700 my-2"></div>
+        <button id="ctxShortcut" class="w-full px-4 py-2 text-left hover:bg-gray-700 transition flex items-center space-x-2">
+            <i class="fas fa-link text-purple-400"></i>
+            <span>Verknüpfung erstellen</span>
+        </button>
+        <button id="ctxVerify" class="w-full px-4 py-2 text-left hover:bg-gray-700 transition flex items-center space-x-2">
+            <i class="fas fa-check-circle text-yellow-400"></i>
+            <span>Inhalt überprüfen</span>
+        </button>
+        <div class="border-t border-gray-700 my-2"></div>
+        <button id="ctxUninstall" class="w-full px-4 py-2 text-left hover:bg-red-700 transition flex items-center space-x-2 text-red-400">
+            <i class="fas fa-trash"></i>
+            <span>Deinstallieren</span>
+        </button>
+    </div>
+
+    <!-- Launch Parameters Dialog -->
+    <div id="launchParamsDialog" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
+        <div class="bg-gray-800 rounded-lg p-6 max-w-md w-full mx-4 shadow-2xl border border-gray-700">
+            <h3 class="text-xl font-bold mb-4">Startparameter</h3>
+            <p class="text-gray-400 text-sm mb-4">Geben Sie zusätzliche Parameter für den Start ein:</p>
+            <input type="text" id="launchParamsInput"
+                   class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 mb-4"
+                   placeholder="z.B. -windowed -noborder">
+            <div class="flex space-x-3">
+                <button id="launchParamsConfirm" class="flex-1 px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg font-semibold transition">
+                    <i class="fas fa-play mr-2"></i>Starten
+                </button>
+                <button id="launchParamsCancel" class="flex-1 px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg transition">
+                    Abbrechen
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirmation Dialog -->
+    <div id="confirmDialog" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
+        <div class="bg-gray-800 rounded-lg p-6 max-w-md w-full mx-4 shadow-2xl border border-gray-700 transform transition-all">
+            <div class="flex items-start space-x-4 mb-4">
+                <div id="confirmIcon" class="flex-shrink-0 w-12 h-12 rounded-full bg-yellow-500 bg-opacity-20 flex items-center justify-center">
+                    <i class="fas fa-exclamation-triangle text-yellow-500 text-2xl"></i>
+                </div>
+                <div class="flex-1">
+                    <h3 id="confirmTitle" class="text-xl font-bold mb-2">Bestätigung erforderlich</h3>
+                    <p id="confirmMessage" class="text-gray-400"></p>
+                </div>
+            </div>
+            <div class="flex space-x-3">
+                <button id="confirmOk" class="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg font-semibold transition">
+                    Bestätigen
+                </button>
+                <button id="confirmCancel" class="flex-1 px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg transition">
+                    Abbrechen
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Dialog -->
+    <div id="settingsDialog" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
+        <div class="bg-gray-800 rounded-lg p-6 max-w-md w-full mx-4 shadow-2xl border border-gray-700">
+            <h3 class="text-2xl font-bold mb-6" data-i18n="settings_title">Einstellungen</h3>
+
+            <div class="space-y-4">
+                <!-- Language Setting -->
+                <div>
+                    <label class="block text-sm font-semibold mb-2" data-i18n="language">Sprache</label>
+                    <select id="languageSelect" onchange="changeLanguage(this.value)"
+                            class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500">
+                        <option value="de" data-i18n="german">Deutsch</option>
+                        <option value="en" data-i18n="english">English</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="mt-6">
+                <button onclick="closeSettings()" class="w-full px-4 py-2 bg-purple-600 hover:bg-purple-700 rounded-lg font-semibold transition">
+                    <span data-i18n="back">Zurück</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed top-4 right-4 z-50 space-y-2 pointer-events-none">
+        <!-- Toasts will be inserted here -->
+    </div>
+
+    <!-- JavaScript wird von Go injiziert -->
+</body>
+</html>

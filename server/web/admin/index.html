@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beam Admin - Game & App Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .app-card:hover {
+            transform: translateY(-4px);
+            transition: transform 0.2s;
+        }
+        .modal {
+            display: none;
+        }
+        .modal.active {
+            display: flex;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100">
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-purple-600 to-blue-600 shadow-lg">
+        <div class="container mx-auto px-4 py-6">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                    <i class="fas fa-rocket text-4xl text-white"></i>
+                    <div>
+                        <h1 class="text-3xl font-bold text-white">Beam Admin</h1>
+                        <p class="text-purple-100">Game & Application Management Platform</p>
+                    </div>
+                </div>
+                <button onclick="showAddAppModal()" class="bg-white text-purple-600 px-6 py-3 rounded-lg font-semibold hover:bg-purple-50 transition">
+                    <i class="fas fa-plus mr-2"></i>Add New App
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-8">
+        <!-- Filters -->
+        <div class="bg-gray-800 rounded-lg p-6 mb-8 shadow-xl">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div>
+                    <label class="block text-sm font-medium mb-2">Search</label>
+                    <input type="text" id="searchInput" placeholder="Search apps..."
+                        class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Type</label>
+                    <select id="typeFilter" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500">
+                        <option value="">All</option>
+                        <option value="game">Games</option>
+                        <option value="app">Applications</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Sort By</label>
+                    <select id="sortBy" class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500">
+                        <option value="updated_at">Recently Updated</option>
+                        <option value="name">Name</option>
+                        <option value="release_date">Release Date</option>
+                        <option value="size">Size</option>
+                    </select>
+                </div>
+                <div class="flex items-end">
+                    <button onclick="loadApps()" class="w-full bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded-lg font-semibold transition">
+                        <i class="fas fa-search mr-2"></i>Apply Filters
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Apps Grid -->
+        <div id="appsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            <!-- Apps will be loaded here -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="text-center py-16 hidden">
+            <i class="fas fa-box-open text-6xl text-gray-600 mb-4"></i>
+            <h3 class="text-2xl font-semibold mb-2">No Apps Found</h3>
+            <p class="text-gray-400 mb-6">Start by adding your first app to the platform</p>
+            <button onclick="showAddAppModal()" class="bg-purple-600 hover:bg-purple-700 px-6 py-3 rounded-lg font-semibold transition">
+                <i class="fas fa-plus mr-2"></i>Add Your First App
+            </button>
+        </div>
+    </main>
+
+    <!-- Add/Edit App Modal -->
+    <div id="appModal" class="modal fixed inset-0 bg-black bg-opacity-75 items-center justify-center z-50">
+        <div class="bg-gray-800 rounded-lg shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto m-4">
+            <div class="sticky top-0 bg-gray-800 border-b border-gray-700 px-6 py-4 flex justify-between items-center">
+                <h2 class="text-2xl font-bold" id="modalTitle">Add New App</h2>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-white text-2xl">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <form id="appForm" class="p-6 space-y-6">
+                <input type="hidden" id="appId">
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-medium mb-2">App Name *</label>
+                        <input type="text" id="appName" required
+                            class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Version *</label>
+                        <input type="text" id="appVersion" required placeholder="1.0.0"
+                            class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Type *</label>
+                        <select id="appType" required
+                            class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500">
+                            <option value="game">Game</option>
+                            <option value="app">Application</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Executable Path *</label>
+                        <input type="text" id="appExecutable" required placeholder="game.exe"
+                            class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Developer</label>
+                        <input type="text" id="appDeveloper"
+                            class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Publisher</label>
+                        <input type="text" id="appPublisher"
+                            class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Release Date</label>
+                        <input type="date" id="appReleaseDate"
+                            class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500">
+                    </div>
+
+                    <div class="flex items-center">
+                        <label class="flex items-center space-x-2 cursor-pointer">
+                            <input type="checkbox" id="appFeatured" class="w-5 h-5 text-purple-600 bg-gray-700 border-gray-600 rounded focus:ring-purple-500">
+                            <span class="text-sm font-medium">Featured App</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-2">Description</label>
+                    <textarea id="appDescription" rows="4"
+                        class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-2">Tags (comma separated)</label>
+                    <input type="text" id="appTags" placeholder="action, multiplayer, fps"
+                        class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500">
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Cover Image</label>
+                        <input type="file" id="coverImage" accept="image/*"
+                            class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Screenshots</label>
+                        <input type="file" id="screenshots" accept="image/*" multiple
+                            class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500">
+                    </div>
+                </div>
+
+                <div class="flex justify-end space-x-4 pt-4 border-t border-gray-700">
+                    <button type="button" onclick="closeModal()"
+                        class="px-6 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg font-semibold transition">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                        class="px-6 py-2 bg-purple-600 hover:bg-purple-700 rounded-lg font-semibold transition">
+                        <i class="fas fa-save mr-2"></i>Save App
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Upload Files Modal -->
+    <div id="uploadModal" class="modal fixed inset-0 bg-black bg-opacity-75 items-center justify-center z-50">
+        <div class="bg-gray-800 rounded-lg shadow-2xl w-full max-w-2xl m-4">
+            <div class="bg-gray-800 border-b border-gray-700 px-6 py-4 flex justify-between items-center">
+                <h2 class="text-2xl font-bold">Upload App Files</h2>
+                <button onclick="closeUploadModal()" class="text-gray-400 hover:text-white text-2xl">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <div class="p-6">
+                <input type="hidden" id="uploadAppId">
+
+                <div class="mb-6">
+                    <label class="block text-sm font-medium mb-2">Lokaler Ordner-Pfad</label>
+                    <input type="text" id="folderPath" placeholder="z.B. C:\Games\MyGame oder /home/user/games/mygame"
+                        class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500">
+                    <p class="text-sm text-gray-400 mt-2">
+                        <i class="fas fa-info-circle mr-1"></i>
+                        Der Server scannt automatisch alle Dateien in diesem Ordner
+                    </p>
+                </div>
+
+                <div id="uploadProgress" class="hidden mb-4">
+                    <div class="flex justify-between text-sm mb-2">
+                        <span id="uploadStatus">Importiere Dateien...</span>
+                        <span id="uploadPercent"></span>
+                    </div>
+                    <div class="w-full bg-gray-700 rounded-full h-3">
+                        <div id="uploadBar" class="bg-purple-600 h-3 rounded-full transition-all" style="width: 100%"></div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end space-x-4">
+                    <button onclick="closeUploadModal()"
+                        class="px-6 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg font-semibold transition">
+                        Abbrechen
+                    </button>
+                    <button onclick="importFiles()"
+                        class="px-6 py-2 bg-purple-600 hover:bg-purple-700 rounded-lg font-semibold transition">
+                        <i class="fas fa-folder-open mr-2"></i>Importieren
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

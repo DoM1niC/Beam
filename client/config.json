@@ -1,0 +1,7 @@
+{
+  "server_url": "http://localhost:3030",
+  "install_path": "./BeamApps",
+  "auto_update": true,
+  "update_interval": 3600,
+  "bandwidth_limit": 625000
+}

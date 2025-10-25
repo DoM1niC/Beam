@@ -1,0 +1,7 @@
+{
+  "port": 3030,
+  "storage_path": "./storage",
+  "uploads_path": "./uploads",
+  "database": "./beam.db",
+  "host": "0.0.0.0"
+}
