@@ -480,7 +480,12 @@ func (e *Engine) downloadFileWithContext(ctx context.Context, appID, relPath str
 		e.reqMutex.Unlock()
 
 		if err := resp.Err(); err != nil {
-			os.Remove(filePath) // Clean up partial file
+			// Clean up partial file in background to avoid blocking
+			go func(path string) {
+				if removeErr := os.Remove(path); removeErr != nil {
+					log.Printf("Failed to remove partial file %s: %v", path, removeErr)
+				}
+			}(filePath)
 			fmt.Printf("!!! Grab download failed for %s - %s: %v\n", appID, relPath, err)
 			return err
 		}
@@ -494,7 +499,16 @@ func (e *Engine) downloadFileWithContext(ctx context.Context, appID, relPath str
 		e.reqMutex.Lock()
 		delete(e.activeReqs, appID)
 		e.reqMutex.Unlock()
-		os.Remove(filePath) // Clean up partial file
+
+		// Clean up partial file in background to avoid blocking
+		go func(path string) {
+			if err := os.Remove(path); err != nil {
+				log.Printf("Failed to remove partial file %s: %v", path, err)
+			} else {
+				log.Printf("Removed partial file: %s", path)
+			}
+		}(filePath)
+
 		return ctx.Err()
 	}
 }

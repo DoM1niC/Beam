@@ -140,6 +140,8 @@ const translations = {
         'files_valid': 'Alle Dateien sind gültig!',
         'repair_started': 'Reparatur gestartet!',
         'download_cancelled': 'Download abgebrochen',
+        'download_paused': 'Download pausiert',
+        'download_resumed': 'Download fortgesetzt',
         'bandwidth_updated': 'Bandbreitenlimit aktualisiert',
 
         // Errors
@@ -257,6 +259,8 @@ const translations = {
         'files_valid': 'All files are valid!',
         'repair_started': 'Repair started!',
         'download_cancelled': 'Download cancelled',
+        'download_paused': 'Download paused',
+        'download_resumed': 'Download resumed',
         'bandwidth_updated': 'Bandwidth limit updated',
 
         // Errors
@@ -961,68 +965,6 @@ function calculateETA(remainingBytes, speed) {
 
 // NOTE: onDownloadProgress is now defined at the top of the file
 // This comment is here to mark where the old definition was
-
-// Pause download
-async function pauseDownload(appId) {
-    try {
-        console.log('pauseDownload called with appId:', appId);
-        console.log('appId type:', typeof appId);
-
-        // Ensure appId is a string and not already JSON-encoded
-        let cleanAppId = appId;
-        if (typeof appId === 'object') {
-            cleanAppId = appId.id || String(appId);
-        } else if (typeof appId === 'string') {
-            // If it looks like JSON, parse it to get the actual ID
-            try {
-                const parsed = JSON.parse(appId);
-                if (parsed && parsed.id) {
-                    cleanAppId = parsed.id;
-                }
-            } catch (e) {
-                // Not JSON, use as-is
-                cleanAppId = appId;
-            }
-        }
-
-        console.log('Using cleaned appId:', cleanAppId);
-        await callBackend('pauseDownload', { id: cleanAppId });
-        // Update will come from polling
-    } catch (error) {
-        showToast(t('failed_pause') + ': ' + error.message, 'error');
-    }
-}
-
-// Resume download
-async function resumeDownload(appId) {
-    try {
-        console.log('resumeDownload called with appId:', appId);
-        console.log('appId type:', typeof appId);
-
-        // Ensure appId is a string and not already JSON-encoded
-        let cleanAppId = appId;
-        if (typeof appId === 'object') {
-            cleanAppId = appId.id || String(appId);
-        } else if (typeof appId === 'string') {
-            // If it looks like JSON, parse it to get the actual ID
-            try {
-                const parsed = JSON.parse(appId);
-                if (parsed && parsed.id) {
-                    cleanAppId = parsed.id;
-                }
-            } catch (e) {
-                // Not JSON, use as-is
-                cleanAppId = appId;
-            }
-        }
-
-        console.log('Using cleaned appId:', cleanAppId);
-        await callBackend('resumeDownload', { id: cleanAppId });
-        // Update will come from polling
-    } catch (error) {
-        showToast(t('failed_resume') + ': ' + error.message, 'error');
-    }
-}
 
 // Cancel download
 async function cancelDownload(appId) {

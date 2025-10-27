@@ -12,6 +12,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	webview "github.com/webview/webview_go"
@@ -25,6 +26,7 @@ type App struct {
 	webview        webview.WebView
 	downloads      map[string]chan *shared.DownloadProgress
 	downloadStatus map[string]*shared.DownloadProgress // Latest progress for each download
+	downloadsMutex sync.RWMutex                        // Protect downloads and downloadStatus maps
 	config         *config.Config
 	configPath     string
 	isVisible      bool
@@ -208,20 +210,25 @@ func (app *App) bindFunctions() {
 
 		appID := params["id"]
 
-		// Check if already downloading
+		// Check if already downloading (with mutex protection)
+		app.downloadsMutex.Lock()
 		if _, exists := app.downloads[appID]; exists {
+			app.downloadsMutex.Unlock()
 			log.Printf("Download already in progress for %s, ignoring duplicate request", appID)
 			return app.errorResponse(fmt.Errorf("download already in progress"))
 		}
 
 		progressChan := make(chan *shared.DownloadProgress, 100)
 		app.downloads[appID] = progressChan
+		app.downloadsMutex.Unlock()
 
 		// Start installation in background
 		go func(id string, ch chan<- *shared.DownloadProgress) {
 			defer func() {
 				close(ch)
+				app.downloadsMutex.Lock()
 				delete(app.downloads, id)
+				app.downloadsMutex.Unlock()
 				log.Printf("Installation goroutine ended for %s", id)
 			}()
 
@@ -255,8 +262,11 @@ func (app *App) bindFunctions() {
 		json.Unmarshal([]byte(paramsJSON), &params)
 
 		appID := params["id"]
+
+		app.downloadsMutex.Lock()
 		progressChan := make(chan *shared.DownloadProgress, 100)
 		app.downloads[appID] = progressChan
+		app.downloadsMutex.Unlock()
 
 		go func() {
 			err := app.api.Update(appID, progressChan)
@@ -271,7 +281,9 @@ func (app *App) bindFunctions() {
 				}
 			}
 			close(progressChan)
+			app.downloadsMutex.Lock()
 			delete(app.downloads, appID)
+			app.downloadsMutex.Unlock()
 		}()
 
 		go app.monitorProgress(appID, progressChan)
@@ -285,8 +297,11 @@ func (app *App) bindFunctions() {
 		json.Unmarshal([]byte(paramsJSON), &params)
 
 		appID := params["id"]
+
+		app.downloadsMutex.Lock()
 		progressChan := make(chan *shared.DownloadProgress, 100)
 		app.downloads[appID] = progressChan
+		app.downloadsMutex.Unlock()
 
 		go func() {
 			result, err := app.api.Verify(appID, progressChan)
@@ -296,7 +311,9 @@ func (app *App) bindFunctions() {
 				log.Printf("Verification result: %+v", result)
 			}
 			close(progressChan)
+			app.downloadsMutex.Lock()
 			delete(app.downloads, appID)
+			app.downloadsMutex.Unlock()
 		}()
 
 		go app.monitorProgress(appID, progressChan)
@@ -388,11 +405,13 @@ func (app *App) bindFunctions() {
 
 	// Get download progress - for polling
 	app.webview.Bind("getDownloadProgress", func(paramsJSON string) string {
-		// Return all current download statuses
+		// Return all current download statuses (with mutex protection)
+		app.downloadsMutex.RLock()
 		var allProgress []*shared.DownloadProgress
 		for _, progress := range app.downloadStatus {
 			allProgress = append(allProgress, progress)
 		}
+		app.downloadsMutex.RUnlock()
 		return app.successResponse(allProgress)
 	})
 
@@ -486,9 +505,11 @@ func (app *App) bindFunctions() {
 		appID := params["id"]
 		log.Printf("!!! Cancelling download for: %s", appID)
 
-		// IMMEDIATELY remove from UI maps - don't wait for anything!
+		// IMMEDIATELY remove from UI maps - don't wait for anything! (with mutex)
+		app.downloadsMutex.Lock()
 		delete(app.downloadStatus, appID)
 		delete(app.downloads, appID)
+		app.downloadsMutex.Unlock()
 
 		// Do ALL the heavy work in a background goroutine - DON'T BLOCK!
 		go func(id string) {
@@ -525,10 +546,12 @@ func (app *App) bindFunctions() {
 		appID := params["id"]
 		log.Printf("!!! Pausing download for: %s", appID)
 
-		// Update status to paused in UI
+		// Update status to paused in UI (with mutex protection)
+		app.downloadsMutex.Lock()
 		if status, exists := app.downloadStatus[appID]; exists {
 			status.Status = "paused"
 		}
+		app.downloadsMutex.Unlock()
 
 		// Pause in background - DON'T delete app or uninstall!
 		go func(id string) {
@@ -562,7 +585,8 @@ func (app *App) bindFunctions() {
 			}
 		}(appID)
 
-		// Check if this was an update or new install
+		// Check if this was an update or new install (with mutex protection)
+		app.downloadsMutex.Lock()
 		isUpdate := false
 		if status, exists := app.downloadStatus[appID]; exists {
 			isUpdate = status.IsUpdate
@@ -575,6 +599,7 @@ func (app *App) bindFunctions() {
 		// Start download based on type
 		progressChan := make(chan *shared.DownloadProgress, 100)
 		app.downloads[appID] = progressChan
+		app.downloadsMutex.Unlock()
 
 		if isUpdate {
 			log.Printf("Restarting update download for: %s", appID)
@@ -621,19 +646,25 @@ func (app *App) monitorProgress(appID string, progressChan <-chan *shared.Downlo
 	for progress := range progressChan {
 		log.Printf("Progress update for %s: %.1f%% - %s (status: %s)", appID, progress.Percentage, progress.CurrentFile, progress.Status)
 
-		// Store the latest progress in the map
+		// Store the latest progress in the map (with mutex protection)
+		app.downloadsMutex.Lock()
 		app.downloadStatus[appID] = progress
+		app.downloadsMutex.Unlock()
 
 		// If completed or failed, remove from map after a delay
 		if progress.Status == "completed" || progress.Percentage >= 100 {
 			go func(id string) {
 				time.Sleep(2 * time.Second)
+				app.downloadsMutex.Lock()
 				delete(app.downloadStatus, id)
+				app.downloadsMutex.Unlock()
 				log.Printf("Removed completed download from status: %s", id)
 			}(appID)
 		} else if progress.Status == "failed" {
 			// Remove immediately on failure, don't wait
+			app.downloadsMutex.Lock()
 			delete(app.downloadStatus, appID)
+			app.downloadsMutex.Unlock()
 			log.Printf("Removed failed download from status: %s", appID)
 		}
 	}
